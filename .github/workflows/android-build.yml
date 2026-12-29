@@ -1,0 +1,57 @@
+# Builds a debug APK in GitHub's cloud runners - no local machine needed.
+# Designed so the ENTIRE repo setup can be done from a phone browser:
+# commit just aura-android.zip at the repo root (one file upload via
+# GitHub's web "Add file -> Upload files"), plus this one workflow file
+# (via "Add file -> Create new file"). No need to upload the project's
+# dozens of individual nested files one by one.
+#
+# Trigger manually from the Actions tab (works fine from a phone browser),
+# or it runs automatically on every push to main.
+#
+# Debug builds are auto-signed with Gradle's own generated debug keystore,
+# so no signing secrets need to be configured for this to produce an
+# installable APK.
+name: Build Aura debug APK
+
+on:
+  workflow_dispatch:   # manual "Run workflow" button, phone-friendly
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unzip project
+        run: unzip -o aura-android.zip -d .
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Run unit tests
+        working-directory: aura-android
+        run: gradle test
+
+      - name: Build debug APK
+        working-directory: aura-android
+        run: gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: aura-debug-apk
+          path: aura-android/app/build/outputs/apk/debug/app-debug.apk
